@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-07
+goal: Permitir que o acompanhamento mostre os dois saldos reais e derive o gasto
+  livre das atualizações de saldo, sem lançar despesas individuais.

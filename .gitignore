@@ -1,0 +1,24 @@
+# Build output
+target/
+node_modules/
+
+# Vaadin / Vite generated files
+src/main/frontend/generated/
+vite.generated.ts
+stats.html
+
+# Local H2 database, backups and logs (contém dados pessoais; não versionar)
+data/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Repositório de referência local
+.reference/
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log

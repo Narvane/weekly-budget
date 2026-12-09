@@ -1,0 +1,4 @@
+schema: spec-driven
+created: 2026-12-08
+goal: Eliminar a divergência de datas futuras e deixar as telas visualmente
+  estáveis em qualquer largura.

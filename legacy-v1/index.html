@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c34">
+  <title>Meu orçamento | Semana a semana</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="budget-core.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Meu orçamento - início"><span class="brand-mark">R$</span><span>meu <b>orçamento</b><small>um mês de cada vez</small></span></a>
+    <div class="top-actions"><label class="month-picker">Mês <select id="monthSelect" aria-label="Selecionar orçamento mensal"></select></label><button class="button quiet" id="settingsButton" type="button">Configurações</button></div>
+  </header>
+
+  <main class="page-shell">
+    <section id="emptyState" class="empty-card" hidden>
+      <div class="empty-icon">✳</div><p class="eyebrow">SEU PRÓXIMO MÊS, COM CALMA</p><h1>Seu dinheiro, semana a semana.</h1>
+      <p>Monte um plano simples para o mês, acompanhe o que importa e deixe os gastos do dia a dia fluírem.</p>
+      <button class="button primary" id="firstBudgetButton" type="button">Criar meu primeiro orçamento <span>→</span></button>
+      <p class="privacy-note">Seus dados ficam salvos neste navegador.</p>
+    </section>
+
+    <div id="dashboard" hidden>
+      <section class="welcome-row"><div><p class="eyebrow" id="budgetEyebrow">ORÇAMENTO DO MÊS</p><h1 id="budgetTitle">—</h1><p class="muted" id="budgetSubtitle">—</p></div><button class="button primary" id="newBudgetButton" type="button">+ Novo orçamento</button></section>
+      <section id="budgetSummary" class="summary-grid"></section>
+      <section class="section-head"><div><p class="eyebrow">ACOMPANHAMENTO</p><h2>Suas semanas</h2></div><p class="muted">O plano fica como você definiu no início do mês.</p></section>
+      <section id="weeksGrid" class="weeks-grid"></section>
+      <section class="activity-layout"><div class="panel activity-panel"><div class="panel-heading"><div><p class="eyebrow">DESPESAS PLANEJADAS</p><h2>Últimos lançamentos</h2></div><button class="button small primary" id="expenseButton" type="button">+ Registrar gasto</button></div><div id="expenseList" class="expense-list"></div></div>
+        <aside class="panel categories-panel"><p class="eyebrow">CATEGORIAS DO MÊS</p><h2>Seu plano</h2><div id="categoryList" class="category-list"></div></aside></section>
+      <footer class="footer-note"><span>Feito para acompanhar, sem apertar.</span><button class="text-button" id="exportButton" type="button">Baixar meus dados</button></footer>
+    </div>
+  </main>
+
+  <dialog id="budgetDialog" class="dialog wide"><form id="budgetForm" method="dialog" novalidate><div class="dialog-header"><div><p class="eyebrow">UM MÊS DE CADA VEZ</p><h2 id="budgetDialogTitle">Preparar orçamento</h2></div><button class="icon-button" type="button" data-close="budgetDialog" aria-label="Fechar">×</button></div>
+    <div class="form-grid"><label>Data do orçamento<input id="budgetDate" name="budgetDate" type="date" required></label><label>Salário recebido <span class="input-money"><span>R$</span><input id="salary" name="salary" type="number" min="0" step="0.01" placeholder="0,00" required></span></label><label>Saldo inicial da conta corrente<input id="checkingBalance" name="checkingBalance" type="number" step="0.01" placeholder="0,00"></label>
+      <label>Como dividir as semanas<select id="weekRule"><option value="grouped">Agrupar as bordas (padrão)</option><option value="separate">Manter bordas curtas</option></select><small id="ruleHelp">As bordas curtas se juntam às semanas vizinhas.</small></label></div>
+    <div class="section-head compact"><div><p class="eyebrow">DEFINA O RITMO</p><h3>Orçamento por semana</h3></div><p class="muted">Ajuste o valor de cada categoria em cada semana.</p></div>
+    <div id="allocationTable" class="allocation-wrap"></div>
+    <div class="allocation-footer"><button class="button quiet small" id="addBudgetCategory" type="button">+ Categoria neste mês</button><p id="salaryCheck" class="muted">—</p></div>
+    <div class="dialog-actions"><button class="button quiet" type="button" data-close="budgetDialog">Cancelar</button><button class="button primary" type="submit">Iniciar orçamento <span>→</span></button></div>
+  </form></dialog>
+
+  <dialog id="settingsDialog" class="dialog"><form id="settingsForm" method="dialog"><div class="dialog-header"><div><p class="eyebrow">PREFERÊNCIAS</p><h2>Configurações padrão</h2></div><button class="icon-button" type="button" data-close="settingsDialog" aria-label="Fechar">×</button></div><label>Regra semanal padrão<select id="defaultRule"><option value="grouped">Agrupar as bordas</option><option value="separate">Manter bordas curtas</option></select><small>Você pode escolher outra regra ao preparar cada mês.</small></label><div class="settings-categories"><div class="settings-heading"><h3>Categorias padrão</h3><button id="addDefaultCategory" class="text-button" type="button">+ Adicionar</button></div><div id="settingsCategoryRows"></div></div><div class="dialog-actions"><button class="button quiet" type="button" data-close="settingsDialog">Cancelar</button><button class="button primary" type="submit">Salvar preferências</button></div></form></dialog>
+
+  <dialog id="expenseDialog" class="dialog"><form id="expenseForm" method="dialog"><div class="dialog-header"><div><p class="eyebrow">LANÇAMENTO MANUAL</p><h2>Registrar gasto</h2></div><button class="icon-button" type="button" data-close="expenseDialog" aria-label="Fechar">×</button></div><label>Categoria planejada<select id="expenseCategory" required></select></label><div class="form-grid"><label>Valor<input id="expenseAmount" type="number" min="0.01" step="0.01" required placeholder="0,00"></label><label>Data<input id="expenseDate" type="date" required></label></div><label>Descrição <span class="optional">opcional</span><input id="expenseDescription" maxlength="80" placeholder="Ex.: ingresso do show"></label><p class="form-error" id="expenseError" role="alert"></p><div class="dialog-actions"><button class="button quiet" type="button" data-close="expenseDialog">Cancelar</button><button class="button primary" type="submit">Salvar gasto</button></div></form></dialog>
+
+  <dialog id="categoryDialog" class="dialog"><form id="categoryForm" method="dialog"><div class="dialog-header"><div><p class="eyebrow">CATEGORIA DO MÊS</p><h2>Adicionar categoria</h2></div><button class="icon-button" type="button" data-close="categoryDialog" aria-label="Fechar">×</button></div><label>Nome<input id="newCategoryName" maxlength="48" required placeholder="Ex.: Viagens"></label><label class="check-line"><input id="saveAsDefault" type="checkbox"> Guardar também como categoria padrão</label><div class="dialog-actions"><button class="button quiet" type="button" data-close="categoryDialog">Cancelar</button><button class="button primary" type="submit">Adicionar</button></div></form></dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
