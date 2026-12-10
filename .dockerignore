@@ -1,0 +1,14 @@
+.git
+.gitignore
+data/
+target/
+node_modules/
+src/main/frontend/generated/
+vite.generated.ts
+stats.html
+.reference/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
