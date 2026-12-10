@@ -8,4 +8,5 @@ public interface BudgetCategoryStore {
     List<BudgetCategory> findByBudgetId(UUID budgetId);
     void replaceForBudget(UUID budgetId, List<BudgetCategory> categories);
     void save(BudgetCategory category);
+    void delete(UUID id);
 }

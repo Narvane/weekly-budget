@@ -25,9 +25,6 @@ public record Expense(UUID id, UUID budgetId, UUID categoryId, LocalDate spentOn
         if (!budget.id().equals(category.budgetId())) {
             throw new IllegalArgumentException("A categoria não pertence ao orçamento selecionado.");
         }
-        if (category.accountType() != AccountType.SAVINGS) {
-            throw new IllegalArgumentException("Gastos livres da conta corrente não recebem lançamentos individuais.");
-        }
         if (budget.stage() != BudgetStage.TRACKING) {
             throw new IllegalArgumentException("Consolide o orçamento antes de registrar despesas.");
         }

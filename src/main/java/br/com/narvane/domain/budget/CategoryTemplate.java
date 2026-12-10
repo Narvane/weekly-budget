@@ -4,10 +4,9 @@ import java.math.BigDecimal;
 import java.util.Objects;
 import java.util.UUID;
 
-public record CategoryTemplate(UUID id, String name, AccountType accountType, BigDecimal defaultTotal, int position) {
+public record CategoryTemplate(UUID id, String name, BigDecimal defaultTotal, int position) {
     public CategoryTemplate {
         Objects.requireNonNull(id);
-        Objects.requireNonNull(accountType);
         Objects.requireNonNull(defaultTotal);
         name = name == null ? "" : name.trim();
         if (name.isBlank()) throw new IllegalArgumentException("A categoria padrão precisa de um nome.");

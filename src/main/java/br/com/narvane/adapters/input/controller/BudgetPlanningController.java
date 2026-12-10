@@ -15,6 +15,9 @@ public class BudgetPlanningController implements BudgetPlanningInputPort {
     @Override public void adjustWeekWeight(UUID budgetId, UUID categoryId, UUID weekId, int delta) {
         input.adjustWeekWeight(budgetId, categoryId, weekId, delta);
     }
+    @Override public void adjustCurrentAccountWeekWeight(UUID budgetId, UUID weekId, int delta) {
+        input.adjustCurrentAccountWeekWeight(budgetId, weekId, delta);
+    }
     @Override public void changeWeekBoundaryMode(UUID budgetId, WeekBoundaryMode mode) {
         input.changeWeekBoundaryMode(budgetId, mode);
     }
@@ -23,5 +26,11 @@ public class BudgetPlanningController implements BudgetPlanningInputPort {
     }
     @Override public void updateSplit(UUID budgetId, BigDecimal currentAccountAmount, BigDecimal reserveAmount) {
         input.updateSplit(budgetId, currentAccountAmount, reserveAmount);
+    }
+    @Override public void savePlanning(UUID budgetId, PlanningUpdate update) {
+        input.savePlanning(budgetId, update);
+    }
+    @Override public void removeCategory(UUID budgetId, UUID categoryId) {
+        input.removeCategory(budgetId, categoryId);
     }
 }

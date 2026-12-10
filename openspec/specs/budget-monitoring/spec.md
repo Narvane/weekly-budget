@@ -38,7 +38,7 @@ O sistema MUST permitir registrar, consultar e corrigir despesas vinculadas a um
 - **THEN** o sistema atualiza o realizado e o saldo da categoria e semana correspondentes
 
 ### Requirement: Manter gastos livres sem lançamentos individuais
-O sistema MUST mostrar gastos livres como valor de conta corrente sem oferecer registro individual de despesas nessa categoria.
+O sistema MUST mostrar gastos livres como valor da conta corrente do orçamento, sem oferecer registro individual de despesas nesse valor.
 
 #### Scenario: Consultar gastos livres
 - **WHEN** a pessoa abre o acompanhamento
@@ -69,14 +69,6 @@ O sistema SHALL apresentar as semanas como seções principais do acompanhamento
 - **GIVEN** a data atual pertence a uma das semanas do orçamento
 - **WHEN** a tela é exibida
 - **THEN** a semana correspondente é destacada como semana atual
-
-### Requirement: Separar categorias por tipo de conta
-Dentro de cada semana, o sistema SHALL separar as categorias de poupança das categorias de conta corrente em blocos distintos, mantendo em cada bloco a ordem atual das categorias do orçamento.
-
-#### Scenario: Semana com os dois tipos de conta
-- **GIVEN** o orçamento possui categorias de poupança e de conta corrente
-- **WHEN** a pessoa consulta uma semana
-- **THEN** as categorias aparecem em um bloco de poupança e em um bloco de conta, sem misturar os tipos
 
 ### Requirement: Mostrar resumo semanal e sugestão por categoria
 O sistema SHALL exibir no cabeçalho de cada semana o valor disponível, os dias restantes e a sugestão diária agregada. Em cada linha de categoria, SHALL exibir o planejado, o realizado e o disponível da semana, além da sugestão diária daquela categoria. Quando a semana não tiver dias restantes, a sugestão diária SHALL aparecer como indisponível.
@@ -113,6 +105,18 @@ O sistema SHALL oferecer um modal próprio para registrar e corrigir despesas, s
 - **GIVEN** o modal de cadastro está aberto com dados preenchidos
 - **WHEN** a pessoa cancela
 - **THEN** nenhuma despesa é criada ou alterada
+
+### Requirement: Registrar despesa direto na linha da categoria
+O acompanhamento SHALL oferecer, em cada linha de categoria de poupança, uma ação discreta de adicionar despesa que abre o modal de despesa com aquela categoria já selecionada.
+
+#### Scenario: Adicionar despesa pela linha
+- **GIVEN** uma semana com uma categoria de poupança
+- **WHEN** a pessoa aciona a ação de adicionar despesa na linha dessa categoria
+- **THEN** o modal de despesa abre com aquela categoria pré-selecionada
+
+#### Scenario: Data padrão da semana
+- **GIVEN** a pessoa aciona a ação de adicionar despesa na linha de uma semana
+- **THEN** o modal abre com a data padrão da semana, ainda editável
 
 ### Requirement: Listar despesas de uma semana em grid
 O sistema SHALL listar, em grid, apenas as despesas da semana selecionada, com data, categoria, descrição, valor e ações para editar ou remover, sem filtro adicional de semana.
@@ -184,7 +188,7 @@ O acompanhamento SHALL exibir no topo o saldo da poupança, o saldo da conta cor
 - **THEN** a data da atualização usada é exibida
 
 ### Requirement: Exibir o gasto livre reconhecido na semana
-O bloco de conta corrente de cada semana SHALL exibir o total planejado, o gasto livre reconhecido na semana e o disponível resultante. As linhas individuais de categoria de conta corrente, quando existirem, SHALL continuar sem realizado individual.
+O bloco de conta corrente de cada semana SHALL exibir o total planejado da semana, o gasto livre reconhecido na semana e o disponível resultante, sendo o disponível igual ao planejado menos o gasto reconhecido. Quando a semana não tiver atualização de saldo, o gasto reconhecido SHALL aparecer como indisponível e o disponível SHALL permanecer igual ao planejado.
 
 #### Scenario: Semana com atualização
 - **GIVEN** uma semana contém uma atualização de saldo que reconheceu gasto livre
@@ -197,9 +201,9 @@ O bloco de conta corrente de cada semana SHALL exibir o total planejado, o gasto
 - **THEN** o gasto livre reconhecido aparece como indisponível e o disponível da conta corrente permanece igual ao planejado da semana
 
 #### Scenario: Categoria de conta corrente
-- **GIVEN** a semana tem uma linha de categoria de conta corrente
-- **WHEN** a pessoa consulta essa linha
-- **THEN** o realizado da linha continua indisponível, e o gasto livre aparece no resumo do bloco
+- **GIVEN** a semana tem o bloco de conta corrente derivado do campo do orçamento
+- **WHEN** a pessoa consulta o bloco
+- **THEN** o gasto livre reconhecido aparece no resumo do bloco, sem linha de categoria individual
 
 #### Scenario: Total do período inclui o gasto reconhecido
 - **WHEN** a pessoa consulta o total de realizado do período

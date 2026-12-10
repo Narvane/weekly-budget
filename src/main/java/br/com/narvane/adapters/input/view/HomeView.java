@@ -6,6 +6,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 import br.com.narvane.adapters.input.view.component.BrMoneyField;
+import br.com.narvane.adapters.input.view.component.Feedback;
 import br.com.narvane.adapters.input.view.flow.CreateBudgetFlow;
 import br.com.narvane.adapters.input.view.flow.DeleteBudgetFlow;
 import br.com.narvane.adapters.input.view.flow.ListBudgetsFlow;
@@ -25,13 +26,12 @@ import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
-import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.router.Route;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.component.UI;
 
 @Route(value = "", layout = MainLayout.class)
-@PageTitle("Orçamentos | Narvane")
+@PageTitle("Orçamentos | WeeklyBudget")
 public class HomeView extends VerticalLayout {
     private static final Locale BRAZIL = Locale.forLanguageTag("pt-BR");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -83,7 +83,7 @@ public class HomeView extends VerticalLayout {
         name.setMaxLength(120);
         name.setWidthFull();
         var start = new DatePicker("Data inicial");
-        var end = new DatePicker("Data final — próximo salário (não incluída)");
+        var end = new DatePicker("Data final");
         start.setLocale(BRAZIL);
         end.setLocale(BRAZIL);
         var salary = new BrMoneyField("Salário total de referência");
@@ -111,6 +111,7 @@ public class HomeView extends VerticalLayout {
         var content = new VerticalLayout(name, dates, salary, split, splitPreview);
         content.setPadding(false);
         var dialog = new Dialog();
+        dialog.setCloseOnOutsideClick(false);
         dialog.setHeaderTitle("Criar orçamento");
         dialog.setWidth("min(640px, 96vw)");
         var cancel = new Button("Cancelar", event -> dialog.close());
@@ -136,11 +137,11 @@ public class HomeView extends VerticalLayout {
                     salary.moneyValue().orElseThrow(), currentValue, reserveValue);
             var state = createFlow.presenter().state();
             if (state.budgetId() == null) {
-                Notification.show(state.message(), 4000, Notification.Position.MIDDLE);
+                Feedback.error(state.message());
                 return;
             }
             dialog.close();
-            Notification.show("Orçamento salvo. Você pode continuar o planejamento quando quiser.");
+            Feedback.success("Orçamento salvo. Você pode continuar o planejamento quando quiser.");
             refreshBudgets();
         });
         save.addThemeVariants(com.vaadin.flow.component.button.ButtonVariant.LUMO_PRIMARY);
@@ -166,7 +167,7 @@ public class HomeView extends VerticalLayout {
                 .format(new java.math.BigDecimal(item.salaryReference())));
         salary.addClassName("budget-salary");
         var open = new Button("Abrir orçamento", VaadinIcon.ARROW_RIGHT.create(),
-                event -> UI.getCurrent().navigate("budget/" + item.id()));
+                event -> UI.getCurrent().navigate(stageRoute(item)));
         open.setIconAfterText(true);
         open.addThemeVariants(ButtonVariant.LUMO_TERTIARY_INLINE);
         var delete = new Button(VaadinIcon.TRASH.create(), event -> openDeleteDialog(item));
@@ -192,15 +193,20 @@ public class HomeView extends VerticalLayout {
         var content = new VerticalLayout(question, warning);
         content.setPadding(false);
         var dialog = new Dialog();
+        dialog.setCloseOnOutsideClick(false);
         dialog.setHeaderTitle("Excluir orçamento");
         dialog.setWidth("min(520px, 96vw)");
         var cancel = new Button("Cancelar", event -> dialog.close());
         var confirm = new Button("Excluir orçamento", event -> {
             deleteFlow.controller().delete(item.id());
             var state = deleteFlow.presenter().state();
+            if (state.budgetId() == null) {
+                Feedback.error(state.message());
+                return;
+            }
             dialog.close();
-            Notification.show(state.message(), 4000, Notification.Position.MIDDLE);
-            if (state.budgetId() != null) refreshBudgets();
+            Feedback.success(state.message());
+            refreshBudgets();
         });
         confirm.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_ERROR);
         var actions = new HorizontalLayout(cancel, confirm);
@@ -237,6 +243,13 @@ public class HomeView extends VerticalLayout {
 
     private String money(BigDecimal value) {
         return NumberFormat.getCurrencyInstance(BRAZIL).format(value);
+    }
+
+    private String stageRoute(BudgetListItem item) {
+        return switch (item.stage()) {
+            case "TRACKING" -> "budget/" + item.id() + "/tracking";
+            default -> "budget/" + item.id() + "/planning";
+        };
     }
 
     private String stageLabel(String stage) {

@@ -28,7 +28,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 
 @Route(value = "charts/sample", layout = MainLayout.class)
-@PageTitle("Gráfico de exemplo | Narvane")
+@PageTitle("Gráfico de exemplo | WeeklyBudget")
 public class ApexChartsSampleView extends VerticalLayout {
     private static final String[] WEEKS = {
             "Semana 1", "Semana 2", "Semana 3", "Semana 4", "Semana 5", "Semana 6"

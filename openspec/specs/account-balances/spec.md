@@ -25,7 +25,7 @@ O sistema SHALL calcular o saldo da poupança como a soma dos valores planejados
 - **THEN** o saldo das categorias continua sendo R$ 1.000,00 menos as despesas, e a reserva aparece como informação separada
 
 ### Requirement: Calcular o saldo da conta corrente
-O sistema SHALL calcular o saldo da conta corrente a partir da atualização de saldo mais recente do orçamento. Quando não houver atualização, o saldo SHALL ser o total planejado das categorias de conta corrente. O sistema SHALL exibir a data da atualização usada.
+O sistema SHALL calcular o saldo da conta corrente a partir da atualização de saldo mais recente do orçamento. Quando não houver atualização, o saldo SHALL ser o valor planejado de conta corrente do orçamento. O sistema SHALL exibir a data da atualização usada.
 
 #### Scenario: Saldo inicial sem atualização
 - **GIVEN** o orçamento tem R$ 1.500,00 planejados em conta corrente e nenhuma atualização de saldo
@@ -133,3 +133,27 @@ A reserva SHALL ser um valor do orçamento, não uma categoria, e SHALL represen
 - **GIVEN** o orçamento tem reserva transferida
 - **WHEN** a pessoa consulta o realizado do período
 - **THEN** a reserva não compõe o realizado
+
+### Requirement: Confirmar excedente ao aumentar o saldo
+Ao registrar uma atualização de saldo maior que o saldo observado anterior, o sistema SHALL alertar a pessoa de que houve um excedente na conta corrente e SHALL sugerir transferi-lo para a reserva, tirando-o da conta corrente, antes de confirmar a atualização.
+
+#### Scenario: Saldo maior que o anterior
+- **GIVEN** a última atualização observada é de R$ 1.500,00
+- **WHEN** a pessoa informa um novo saldo de R$ 1.600,00
+- **THEN** o sistema alerta sobre o excedente de R$ 100,00 e pede confirmação antes de salvar
+
+#### Scenario: Saldo igual ou menor que o anterior
+- **GIVEN** a última atualização observada é de R$ 1.500,00
+- **WHEN** a pessoa informa um novo saldo de R$ 1.400,00 ou menor
+- **THEN** o sistema salva sem o alerta de excedente
+
+### Requirement: Rejeitar atualização de saldo inválida
+O sistema SHALL rejeitar uma atualização de saldo com valor vazio ou inválido, explicando o erro junto ao campo, e SHALL não salvar a atualização.
+
+#### Scenario: Valor vazio
+- **WHEN** a pessoa tenta salvar uma atualização sem informar o saldo
+- **THEN** o sistema mantém o formulário aberto e explica o erro junto ao campo
+
+#### Scenario: Valor inválido
+- **WHEN** a pessoa informa um valor não numérico ou com formato inválido
+- **THEN** o sistema explica o erro junto ao campo e não salva

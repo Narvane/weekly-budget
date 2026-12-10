@@ -16,7 +16,7 @@ public interface BudgetMonitoringOutputPort {
     record WeekMonitoring(int position, LocalDate startDate, LocalDate endDateExclusive, int remainingDays,
                           BigDecimal planned, BigDecimal spent, BigDecimal available, BigDecimal dailySuggestion,
                           BigDecimal recognizedFreeSpending, List<DailyPoint> dailyPoints, BigDecimal trend,
-                          List<CategoryLine> savings, List<CategoryLine> currentAccount) { }
+                          List<CategoryLine> savings, BigDecimal currentAccountPlanned) { }
     record CategoryLine(UUID id, String name, BigDecimal planned, BigDecimal spent, BigDecimal available,
                         BigDecimal dailySuggestion) { }
     record ExpenseItem(UUID id, UUID categoryId, String categoryName, LocalDate spentOn, BigDecimal amount,

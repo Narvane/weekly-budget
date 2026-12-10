@@ -25,4 +25,9 @@ public class WeeklyAllocationPersistenceAdapter implements WeeklyAllocationStore
     public List<WeeklyAllocation> findByCategoryId(UUID categoryId) {
         return repository.findAllByCategoryId(categoryId).stream().map(WeeklyAllocationJpaEntity::toDomain).toList();
     }
+
+    @Override @Transactional
+    public void deleteForCategory(UUID categoryId) {
+        repository.deleteAllByCategoryId(categoryId);
+    }
 }

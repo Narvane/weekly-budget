@@ -18,6 +18,7 @@ public class BudgetWeekPersistenceAdapter implements BudgetWeekStore {
             throw new IllegalArgumentException("Todas as semanas precisam pertencer ao orçamento informado.");
         }
         repository.deleteAllByBudgetId(budgetId);
+        repository.flush();
         repository.saveAll(weeks.stream().map(BudgetWeekJpaEntity::from).toList());
     }
 

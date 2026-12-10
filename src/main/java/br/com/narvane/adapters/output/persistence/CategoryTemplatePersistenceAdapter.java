@@ -14,6 +14,11 @@ public class CategoryTemplatePersistenceAdapter implements CategoryTemplateStore
     @Override @Transactional(readOnly = true)
     public List<CategoryTemplate> findAll() { return repository.findAllByOrderByPosition().stream().map(CategoryTemplateJpaEntity::toDomain).toList(); }
     @Override @Transactional
+    public void replaceAll(List<CategoryTemplate> templates) {
+        repository.deleteAllInBatch();
+        repository.saveAll(templates.stream().map(CategoryTemplateJpaEntity::from).toList());
+    }
+    @Override @Transactional
     public void save(CategoryTemplate template) { repository.save(CategoryTemplateJpaEntity.from(template)); }
     @Override @Transactional
     public void delete(UUID id) { repository.deleteById(id); }

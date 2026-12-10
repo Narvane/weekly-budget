@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.stream.Stream;
 
 import br.com.narvane.application.port.input.BudgetMonitoringInputPort;
 import br.com.narvane.application.port.output.AccountBalanceStore;
@@ -26,14 +25,15 @@ import br.com.narvane.application.port.output.BudgetMonitoringOutputPort.Monitor
 import br.com.narvane.application.port.output.BudgetMonitoringOutputPort.WeekMonitoring;
 import br.com.narvane.application.port.output.BudgetStore;
 import br.com.narvane.application.port.output.BudgetWeekStore;
+import br.com.narvane.application.port.output.CurrentAccountAllocationStore;
 import br.com.narvane.application.port.output.ExpenseStore;
 import br.com.narvane.application.port.output.WeeklyAllocationStore;
 import br.com.narvane.domain.budget.AccountBalanceUpdate;
-import br.com.narvane.domain.budget.AccountType;
 import br.com.narvane.domain.budget.Budget;
 import br.com.narvane.domain.budget.BudgetCategory;
 import br.com.narvane.domain.budget.BudgetStage;
 import br.com.narvane.domain.budget.BudgetWeek;
+import br.com.narvane.domain.budget.CurrentAccountAllocation;
 import br.com.narvane.domain.budget.Expense;
 import br.com.narvane.domain.budget.WeeklyAllocation;
 
@@ -42,17 +42,21 @@ public class BudgetMonitoringUseCase implements BudgetMonitoringInputPort {
     private final BudgetCategoryStore categories;
     private final BudgetWeekStore weeks;
     private final WeeklyAllocationStore allocations;
+    private final CurrentAccountAllocationStore currentAccountAllocations;
     private final ExpenseStore expenses;
     private final AccountBalanceStore balances;
     private final BudgetMonitoringOutputPort output;
 
     public BudgetMonitoringUseCase(BudgetStore budgets, BudgetCategoryStore categories, BudgetWeekStore weeks,
-                                   WeeklyAllocationStore allocations, ExpenseStore expenses,
+                                   WeeklyAllocationStore allocations,
+                                   CurrentAccountAllocationStore currentAccountAllocations,
+                                   ExpenseStore expenses,
                                    AccountBalanceStore balances, BudgetMonitoringOutputPort output) {
         this.budgets = budgets;
         this.categories = categories;
         this.weeks = weeks;
         this.allocations = allocations;
+        this.currentAccountAllocations = currentAccountAllocations;
         this.expenses = expenses;
         this.balances = balances;
         this.output = output;
@@ -79,15 +83,19 @@ public class BudgetMonitoringUseCase implements BudgetMonitoringInputPort {
             for (BudgetCategory category : budgetCategories) {
                 categoryNames.put(category.id(), category.name());
             }
+            Map<UUID, BigDecimal> currentAccountByWeek = new HashMap<>();
+            for (CurrentAccountAllocation allocation : currentAccountAllocations.findByBudgetId(budgetId)) {
+                currentAccountByWeek.put(allocation.weekId(), allocation.plannedAmount());
+            }
 
-            BigDecimal currentAccountPlanned = totalPlanned(budgetCategories, AccountType.CURRENT_ACCOUNT);
+            BigDecimal currentAccountPlanned = money(budget.currentAccountAmount());
             BalanceComputation balance = computeBalances(currentAccountPlanned, balanceUpdates);
             Map<LocalDate, BigDecimal> savingsSpentByDay = expensesByDay(budgetExpenses);
 
             List<WeekMonitoring> weekViews = budgetWeeks.stream()
                     .sorted(Comparator.comparingInt(BudgetWeek::position))
-                    .map(week -> monitorWeek(week, budgetCategories, allocationsByCategory, budgetExpenses,
-                            savingsSpentByDay, balance.recognizedByDay(), asOfDate))
+                    .map(week -> monitorWeek(week, budgetCategories, allocationsByCategory, currentAccountByWeek,
+                            budgetExpenses, savingsSpentByDay, balance.recognizedByDay(), asOfDate))
                     .toList();
             List<WeekMonitoring> trendedWeeks = withWeeklyTrend(weekViews, asOfDate);
             List<ExpenseItem> expenseViews = budgetExpenses.stream()
@@ -106,32 +114,27 @@ public class BudgetMonitoringUseCase implements BudgetMonitoringInputPort {
 
     private WeekMonitoring monitorWeek(BudgetWeek week, List<BudgetCategory> budgetCategories,
                                        Map<UUID, List<WeeklyAllocation>> allocationsByCategory,
+                                       Map<UUID, BigDecimal> currentAccountByWeek,
                                        List<Expense> budgetExpenses,
                                        Map<LocalDate, BigDecimal> savingsSpentByDay,
                                        Map<LocalDate, BigDecimal> recognizedByDay, LocalDate asOfDate) {
         int remainingDays = remainingDays(week, asOfDate);
         List<CategoryLine> savings = new ArrayList<>();
-        List<CategoryLine> currentAccount = new ArrayList<>();
         for (BudgetCategory category : budgetCategories) {
             BigDecimal planned = allocationsByCategory.getOrDefault(category.id(), List.of()).stream()
                     .filter(allocation -> allocation.weekId().equals(week.id()))
                     .map(WeeklyAllocation::plannedAmount)
                     .findFirst().orElse(money(BigDecimal.ZERO));
-            BigDecimal spent = category.accountType() == AccountType.SAVINGS
-                    ? spentInWeek(category, budgetExpenses, week) : money(BigDecimal.ZERO);
+            BigDecimal spent = spentInWeek(category, budgetExpenses, week);
             BigDecimal available = planned.subtract(spent).setScale(2, RoundingMode.HALF_UP);
             BigDecimal dailySuggestion = remainingDays == 0 ? money(BigDecimal.ZERO)
                     : available.divide(BigDecimal.valueOf(remainingDays), 2, RoundingMode.HALF_UP);
-            CategoryLine line = new CategoryLine(category.id(), category.name(), planned, spent, available,
-                    dailySuggestion);
-            if (category.accountType() == AccountType.SAVINGS) {
-                savings.add(line);
-            } else {
-                currentAccount.add(line);
-            }
+            savings.add(new CategoryLine(category.id(), category.name(), planned, spent, available,
+                    dailySuggestion));
         }
-        BigDecimal planned = total(savings, currentAccount, CategoryLine::planned);
-        BigDecimal savingsSpent = total(savings, currentAccount, CategoryLine::spent);
+        BigDecimal currentAccountPlanned = money(currentAccountByWeek.getOrDefault(week.id(), BigDecimal.ZERO));
+        BigDecimal planned = money(total(savings, CategoryLine::planned).add(currentAccountPlanned));
+        BigDecimal savingsSpent = total(savings, CategoryLine::spent);
         BigDecimal recognizedFreeSpending = recognizedInWeek(recognizedByDay, week);
         BigDecimal spent = money(savingsSpent.add(recognizedFreeSpending));
         BigDecimal available = money(planned.subtract(spent));
@@ -140,18 +143,13 @@ public class BudgetMonitoringUseCase implements BudgetMonitoringInputPort {
         List<DailyPoint> dailyPoints = dailyPoints(week, planned, savingsSpentByDay, recognizedByDay, asOfDate);
         return new WeekMonitoring(week.position(), week.startDate(), week.endDateExclusive(), remainingDays,
                 planned, spent, available, dailySuggestion, recognizedFreeSpending, dailyPoints, null,
-                List.copyOf(savings), List.copyOf(currentAccount));
-    }
-
-    private BigDecimal totalPlanned(List<BudgetCategory> budgetCategories, AccountType type) {
-        return money(budgetCategories.stream()
-                .filter(category -> category.accountType() == type)
-                .map(BudgetCategory::plannedTotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
+                List.copyOf(savings), currentAccountPlanned);
     }
 
     private BigDecimal savingsBalance(List<BudgetCategory> budgetCategories, List<Expense> budgetExpenses) {
-        BigDecimal planned = totalPlanned(budgetCategories, AccountType.SAVINGS);
+        BigDecimal planned = money(budgetCategories.stream()
+                .map(BudgetCategory::plannedTotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
         BigDecimal spent = budgetExpenses.stream()
                 .map(Expense::amount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -262,7 +260,7 @@ public class BudgetMonitoringUseCase implements BudgetMonitoringInputPort {
             result.add(new WeekMonitoring(week.position(), week.startDate(), week.endDateExclusive(),
                     week.remainingDays(), week.planned(), week.spent(), week.available(),
                     week.dailySuggestion(), week.recognizedFreeSpending(), week.dailyPoints(), trend,
-                    week.savings(), week.currentAccount()));
+                    week.savings(), week.currentAccountPlanned()));
         }
         return List.copyOf(result);
     }
@@ -283,9 +281,8 @@ public class BudgetMonitoringUseCase implements BudgetMonitoringInputPort {
                 ? Math.toIntExact(ChronoUnit.DAYS.between(remainingStart, week.endDateExclusive())) : 0;
     }
 
-    private BigDecimal total(List<CategoryLine> savings, List<CategoryLine> currentAccount,
-                             Function<CategoryLine, BigDecimal> value) {
-        return Stream.concat(savings.stream(), currentAccount.stream())
+    private BigDecimal total(List<CategoryLine> lines, Function<CategoryLine, BigDecimal> value) {
+        return lines.stream()
                 .map(value)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
                 .setScale(2, RoundingMode.HALF_UP);

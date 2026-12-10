@@ -11,7 +11,9 @@ import java.util.UUID;
 
 import br.com.narvane.adapters.input.view.component.BalanceUpdateGridBuilder;
 import br.com.narvane.adapters.input.view.component.BrMoneyField;
+import br.com.narvane.adapters.input.view.component.BusyAction;
 import br.com.narvane.adapters.input.view.component.ExpenseGridBuilder;
+import br.com.narvane.adapters.input.view.component.Feedback;
 import br.com.narvane.adapters.input.view.component.MonitoringChart;
 import br.com.narvane.adapters.input.view.flow.BalanceUpdateFlow;
 import com.github.appreciated.apexcharts.ApexCharts;
@@ -38,7 +40,6 @@ import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
-import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextField;
@@ -48,7 +49,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 
 @Route(value = "budget/:budgetId/tracking", layout = MainLayout.class)
-@PageTitle("Acompanhamento | Narvane")
+@PageTitle("Acompanhamento | WeeklyBudget")
 public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterObserver {
     private static final Locale BRAZIL = Locale.forLanguageTag("pt-BR");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM");
@@ -111,7 +112,7 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
             budgetId = UUID.fromString(event.getRouteParameters().get("budgetId").orElseThrow());
             flow.controller().open(budgetId, LocalDate.now(clock));
         } catch (IllegalArgumentException exception) {
-            Notification.show("Orçamento inválido.");
+            Feedback.error("Orçamento inválido.");
             event.forwardTo("");
             return;
         }
@@ -121,7 +122,7 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
     private void renderState() {
         MonitoringView view = flow.presenter().state();
         if (view == null) {
-            Notification.show(flow.presenter().errorMessage() == null ? "Não foi possível abrir o acompanhamento." : flow.presenter().errorMessage());
+            Feedback.error(flow.presenter().errorMessage() == null ? "Não foi possível abrir o acompanhamento." : flow.presenter().errorMessage());
             getUI().ifPresent(ui -> ui.navigate(""));
             return;
         }
@@ -136,11 +137,20 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
                 "Categorias de poupança disponíveis",
                 view.savingsBalance().signum() >= 0 ? "amount-success" : "amount-danger"));
         totals.add(currentBalanceCard(view));
-        totals.add(metric("Reserva transferida", money(view.reserveAmount()),
-                "Fora do acompanhamento", "amount-neutral"));
-        totals.add(metric("Planejado", money(planned), "amount-neutral"));
-        totals.add(metric("Realizado", money(spent), "amount-danger"));
-        totals.add(metric("Disponível", money(available), available.signum() >= 0 ? "amount-success" : "amount-danger"));
+        var reserve = metric("Reserva transferida", money(view.reserveAmount()),
+                "Fora do acompanhamento", "amount-muted");
+        reserve.addClassName("metric-card-secondary");
+        totals.add(reserve);
+        var plannedCard = metric("Planejado", money(planned), "amount-muted");
+        plannedCard.addClassName("metric-card-secondary");
+        totals.add(plannedCard);
+        var realized = metric("Realizado", money(spent), "amount-danger");
+        realized.addClassName("metric-card-primary");
+        totals.add(realized);
+        var availableCard = metric("Disponível", money(available),
+                available.signum() >= 0 ? "amount-success" : "amount-danger");
+        availableCard.addClassName("metric-card-primary");
+        totals.add(availableCard);
         totals.addClassName("summary-grid");
         renderMonitoringActions(view);
         generalChartHost.removeAll();
@@ -239,8 +249,10 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         section.addClassName("monitoring-week");
         if (currentWeek) section.addClassName("monitoring-week-current");
         section.add(weekChart(week));
-        if (!week.savings().isEmpty()) section.add(block("Poupança", week.savings(), week.remainingDays(), false));
-        if (!week.currentAccount().isEmpty()) section.add(currentAccountBlock(week, view));
+        if (!week.savings().isEmpty()) section.add(savingsBlock(week));
+        if (week.currentAccountPlanned().signum() != 0 || week.recognizedFreeSpending().signum() != 0) {
+            section.add(currentAccountBlock(week, view));
+        }
         var list = new Button("Listar despesas", event -> openWeekExpensesDialog(week));
         var add = new Button("Adicionar despesa", VaadinIcon.PLUS.create(),
                 event -> openExpenseDialog(week, null, null));
@@ -253,8 +265,8 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         return section;
     }
 
-    private VerticalLayout block(String title, List<CategoryLine> lines, int remainingDays, boolean currentAccount) {
-        var heading = new H3(title);
+    private VerticalLayout savingsBlock(WeekMonitoring week) {
+        var heading = new H3("Poupança");
         heading.addClassName("monitoring-block-title");
         var block = new VerticalLayout(heading);
         block.setPadding(false);
@@ -263,7 +275,7 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         var table = new Div();
         table.addClassName("monitoring-table");
         table.add(rowHeader());
-        for (CategoryLine line : lines) table.add(categoryRow(line, remainingDays, currentAccount));
+        for (CategoryLine line : week.savings()) table.add(categoryRow(line, week));
         block.add(table);
         return block;
     }
@@ -275,9 +287,7 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         block.setPadding(false);
         block.setSpacing(false);
         block.addClassName("monitoring-block");
-        BigDecimal planned = week.currentAccount().stream()
-                .map(CategoryLine::planned)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal planned = week.currentAccountPlanned();
         BigDecimal available = planned.subtract(week.recognizedFreeSpending());
         boolean updated = hasUpdateInWeek(week, view);
         String recognizedClass = week.recognizedFreeSpending().signum() > 0 ? "amount-danger"
@@ -290,11 +300,6 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         summary.add(weekMetric("Disponível", money(available),
                 available.signum() >= 0 ? "amount-success" : "amount-danger"));
         block.add(summary);
-        var table = new Div();
-        table.addClassName("monitoring-table");
-        table.add(rowHeader());
-        for (CategoryLine line : week.currentAccount()) table.add(categoryRow(line, week.remainingDays(), true));
-        block.add(table);
         return block;
     }
 
@@ -322,17 +327,23 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         return span;
     }
 
-    private Div categoryRow(CategoryLine line, int remainingDays, boolean currentAccount) {
+    private Div categoryRow(CategoryLine line, WeekMonitoring week) {
         var row = new Div();
         row.addClassName("monitoring-row");
-        var name = new Div(new Span(line.name()));
+        var addExpense = new Button(VaadinIcon.PLUS.create(),
+                event -> openExpenseDialog(week, null, line, null));
+        addExpense.addThemeVariants(ButtonVariant.LUMO_PRIMARY, ButtonVariant.LUMO_ICON, ButtonVariant.LUMO_SMALL);
+        addExpense.addClassName("monitoring-row-add");
+        addExpense.setAriaLabel("Adicionar despesa em " + line.name());
+        addExpense.getElement().setAttribute("title", "Adicionar despesa");
+        var name = new Div(new Span(line.name()), addExpense);
         name.addClassNames("monitoring-cell", "monitoring-cell-name");
         row.add(name);
         row.add(valueCell("Planejado", money(line.planned()), "amount-neutral"));
-        row.add(valueCell("Realizado", currentAccount ? "—" : money(line.spent()), "amount-danger"));
+        row.add(valueCell("Realizado", money(line.spent()), "amount-danger"));
         row.add(valueCell("Disponível", money(line.available()),
                 line.available().signum() >= 0 ? "amount-success" : "amount-danger"));
-        row.add(valueCell("Sugestão/dia", suggestion(remainingDays, line.dailySuggestion()), "amount-neutral"));
+        row.add(valueCell("Sugestão/dia", suggestion(week.remainingDays(), line.dailySuggestion()), "amount-neutral"));
         return row;
     }
 
@@ -362,6 +373,7 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
 
     private void openWeekExpensesDialog(WeekMonitoring week) {
         var dialog = new Dialog();
+        dialog.setCloseOnOutsideClick(false);
         dialog.setHeaderTitle("Despesas · " + weekLabel(week));
         dialog.setWidth("min(1040px, calc(100vw - 32px))");
         var host = new VerticalLayout();
@@ -369,15 +381,17 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         host.setSpacing(false);
         host.setWidthFull();
         Runnable refresh = () -> refreshWeekExpenses(flow.presenter().state(), week, host);
-        refresh.run();
         refreshOnResize(dialog, refresh);
         var close = new Button("Fechar", event -> dialog.close());
-        var actions = new HorizontalLayout(close);
+        var busy = BusyAction.indicator();
+        var actions = new HorizontalLayout(busy, close);
+        actions.setAlignItems(Alignment.CENTER);
         actions.setWidthFull();
         actions.setJustifyContentMode(JustifyContentMode.END);
         dialog.add(host);
         dialog.getFooter().add(actions);
         dialog.open();
+        BusyAction.run(this, busy, refresh);
     }
 
     private void refreshWeekExpenses(MonitoringView view, WeekMonitoring week, VerticalLayout host) {
@@ -395,6 +409,7 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
 
     private void openGeneralExpensesDialog() {
         var dialog = new Dialog();
+        dialog.setCloseOnOutsideClick(false);
         dialog.setHeaderTitle("Despesas do orçamento");
         dialog.setWidth("min(1040px, calc(100vw - 32px))");
         var host = new VerticalLayout();
@@ -402,15 +417,17 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         host.setSpacing(false);
         host.setWidthFull();
         Runnable refresh = () -> refreshGeneralExpenses(flow.presenter().state(), host);
-        refresh.run();
         refreshOnResize(dialog, refresh);
         var close = new Button("Fechar", event -> dialog.close());
-        var actions = new HorizontalLayout(close);
+        var busy = BusyAction.indicator();
+        var actions = new HorizontalLayout(busy, close);
+        actions.setAlignItems(Alignment.CENTER);
         actions.setWidthFull();
         actions.setJustifyContentMode(JustifyContentMode.END);
         dialog.add(host);
         dialog.getFooter().add(actions);
         dialog.open();
+        BusyAction.run(this, busy, refresh);
     }
 
     private void refreshGeneralExpenses(MonitoringView view, VerticalLayout host) {
@@ -448,13 +465,19 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
     }
 
     private void openExpenseDialog(WeekMonitoring origin, ExpenseItem existing, Runnable onChanged) {
+        openExpenseDialog(origin, existing, null, onChanged);
+    }
+
+    private void openExpenseDialog(WeekMonitoring origin, ExpenseItem existing, CategoryLine initialCategory,
+                                   Runnable onChanged) {
         MonitoringView view = flow.presenter().state();
         List<CategoryLine> savings = savingsCategories(view);
         if (existing == null && savings.isEmpty()) {
-            Notification.show("Este orçamento não tem categorias de poupança.");
+            Feedback.info("Este orçamento não tem categorias de poupança.");
             return;
         }
         var dialog = new Dialog();
+        dialog.setCloseOnOutsideClick(false);
         dialog.setHeaderTitle(existing == null ? "Adicionar despesa" : "Editar despesa");
         dialog.setWidth("min(560px, calc(100vw - 32px))");
         var category = new ComboBox<CategoryLine>("Categoria");
@@ -463,6 +486,8 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         category.setWidthFull();
         if (existing != null) {
             savings.stream().filter(line -> line.id().equals(existing.categoryId())).findFirst().ifPresent(category::setValue);
+        } else if (initialCategory != null) {
+            savings.stream().filter(line -> line.id().equals(initialCategory.id())).findFirst().ifPresent(category::setValue);
         }
         var date = new DatePicker("Data da despesa");
         date.setLocale(BRAZIL);
@@ -476,22 +501,26 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         description.setWidthFull();
         if (existing != null) description.setValue(existing.description());
         var cancel = new Button("Cancelar", event -> dialog.close());
+        var busy = BusyAction.indicator();
         var save = new Button("Salvar", VaadinIcon.CHECK.create(), event -> {
             if (category.isEmpty()) { category.setErrorMessage("Selecione a categoria."); category.setInvalid(true); return; }
             if (date.isEmpty()) { date.setErrorMessage("Informe a data da despesa."); date.setInvalid(true); return; }
             if (!amount.validateRequired()) return;
-            expenseFlow.controller().save(budgetId, existing == null ? null : existing.id(), category.getValue().id(),
-                    date.getValue(), amount.moneyValue().orElseThrow(), description.getValue());
-            var result = expenseFlow.presenter().state();
-            if (result.error()) { Notification.show(result.message()); return; }
-            dialog.close();
-            Notification.show(result.message());
-            flow.controller().open(budgetId, LocalDate.now(clock));
-            renderState();
-            if (onChanged != null) onChanged.run();
+            BusyAction.run(this, busy, () -> {
+                expenseFlow.controller().save(budgetId, existing == null ? null : existing.id(), category.getValue().id(),
+                        date.getValue(), amount.moneyValue().orElseThrow(), description.getValue());
+                var result = expenseFlow.presenter().state();
+                if (result.error()) { Feedback.error(result.message()); return; }
+                dialog.close();
+                Feedback.success(result.message());
+                flow.controller().open(budgetId, LocalDate.now(clock));
+                renderState();
+                if (onChanged != null) onChanged.run();
+            }, event.getSource());
         });
         save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        var actions = new HorizontalLayout(cancel, save);
+        var actions = new HorizontalLayout(cancel, busy, save);
+        actions.setAlignItems(Alignment.CENTER);
         actions.setJustifyContentMode(JustifyContentMode.END);
         actions.setWidthFull();
         var form = new VerticalLayout(category, date, amount, description, actions);
@@ -505,21 +534,24 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
 
     private void confirmExpenseDelete(ExpenseItem expense, Runnable onChanged) {
         var dialog = new Dialog();
+        dialog.setCloseOnOutsideClick(false);
         dialog.setHeaderTitle("Remover despesa?");
         dialog.add(new Paragraph("Esta despesa será removida do orçamento atual."));
         var cancel = new Button("Cancelar", event -> dialog.close());
-        var remove = new Button("Remover", VaadinIcon.TRASH.create(), event -> {
+        var busy = BusyAction.indicator();
+        var remove = new Button("Remover", VaadinIcon.TRASH.create(), event -> BusyAction.run(this, busy, () -> {
             expenseFlow.controller().delete(budgetId, expense.id());
             var result = expenseFlow.presenter().state();
-            if (result.error()) { Notification.show(result.message()); return; }
+            if (result.error()) { Feedback.error(result.message()); return; }
             dialog.close();
-            Notification.show(result.message());
+            Feedback.success(result.message());
             flow.controller().open(budgetId, LocalDate.now(clock));
             renderState();
             if (onChanged != null) onChanged.run();
-        });
+        }, event.getSource()));
         remove.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_PRIMARY);
-        var actions = new HorizontalLayout(cancel, remove);
+        var actions = new HorizontalLayout(cancel, busy, remove);
+        actions.setAlignItems(Alignment.CENTER);
         actions.setJustifyContentMode(JustifyContentMode.END);
         actions.setWidthFull();
         dialog.add(actions);
@@ -589,6 +621,7 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
 
     private void openBalanceFormDialog(MonitoringView view, BalanceUpdateItem existing, Runnable onSaved) {
         var dialog = new Dialog();
+        dialog.setCloseOnOutsideClick(false);
         dialog.setHeaderTitle(existing == null ? "Nova atualização de saldo" : "Editar atualização de saldo");
         dialog.setWidth("min(560px, calc(100vw - 32px))");
         var date = new DatePicker("Data da atualização");
@@ -599,6 +632,7 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         balance.setWidthFull();
         if (existing != null) balance.setMoneyValue(existing.balance());
         var cancel = new Button("Cancelar", event -> dialog.close());
+        var busy = BusyAction.indicator();
         var save = new Button("Salvar", VaadinIcon.CHECK.create(), event -> {
             if (date.isEmpty()) {
                 date.setErrorMessage("Informe a data da atualização.");
@@ -606,21 +640,30 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
                 return;
             }
             if (!balance.validateRequired()) return;
-            balanceFlow.controller().update(budgetId, existing == null ? null : existing.id(),
-                    date.getValue(), balance.moneyValue().orElseThrow());
-            var result = balanceFlow.presenter().state();
-            if (result.error()) {
-                Notification.show(result.message());
-                return;
+            BigDecimal newBalance = balance.moneyValue().orElseThrow();
+            Runnable persist = () -> BusyAction.run(this, busy, () -> {
+                balanceFlow.controller().update(budgetId, existing == null ? null : existing.id(),
+                        date.getValue(), newBalance);
+                var result = balanceFlow.presenter().state();
+                if (result.error()) {
+                    Feedback.error(result.message());
+                    return;
+                }
+                dialog.close();
+                Feedback.success(result.message());
+                flow.controller().open(budgetId, LocalDate.now(clock));
+                renderState();
+                if (onSaved != null) onSaved.run();
+            }, event.getSource());
+            if (newBalance.compareTo(view.currentBalance()) > 0) {
+                confirmSurplus(persist, newBalance.subtract(view.currentBalance()));
+            } else {
+                persist.run();
             }
-            dialog.close();
-            Notification.show(result.message());
-            flow.controller().open(budgetId, LocalDate.now(clock));
-            renderState();
-            if (onSaved != null) onSaved.run();
         });
         save.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        var actions = new HorizontalLayout(cancel, save);
+        var actions = new HorizontalLayout(cancel, busy, save);
+        actions.setAlignItems(Alignment.CENTER);
         actions.setJustifyContentMode(JustifyContentMode.END);
         actions.setWidthFull();
         var note = new Paragraph("Informe o saldo absoluto da conta corrente no dia. O gasto livre é calculado entre uma atualização e a seguinte.");
@@ -634,8 +677,30 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         dialog.open();
     }
 
+    private void confirmSurplus(Runnable onConfirm, BigDecimal surplus) {
+        var confirm = new Dialog();
+        confirm.setCloseOnOutsideClick(false);
+        confirm.setHeaderTitle("Saldo acima do observado");
+        var message = new Paragraph("O saldo informado é " + money(surplus)
+                + " maior que o observado anteriormente. Confira a conta corrente e transfira o excedente para a reserva.");
+        var back = new Button("Voltar", event -> confirm.close());
+        var proceed = new Button("Continuar", VaadinIcon.CHECK.create(), event -> {
+            confirm.close();
+            onConfirm.run();
+        });
+        proceed.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        var actions = new HorizontalLayout(back, proceed);
+        actions.setAlignItems(Alignment.CENTER);
+        actions.setJustifyContentMode(JustifyContentMode.END);
+        actions.setWidthFull();
+        confirm.add(message);
+        confirm.getFooter().add(actions);
+        confirm.open();
+    }
+
     private void openBalanceHistoryDialog(MonitoringView view) {
         var dialog = new Dialog();
+        dialog.setCloseOnOutsideClick(false);
         dialog.setHeaderTitle("Histórico de ajustes");
         dialog.setWidth("min(880px, calc(100vw - 32px))");
         var host = new VerticalLayout();
@@ -643,15 +708,17 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
         host.setSpacing(false);
         host.setWidthFull();
         Runnable refresh = () -> refreshBalanceHistory(flow.presenter().state(), host, dialog);
-        refresh.run();
         refreshOnResize(dialog, refresh);
         var close = new Button("Fechar", event -> dialog.close());
-        var actions = new HorizontalLayout(close);
+        var busy = BusyAction.indicator();
+        var actions = new HorizontalLayout(busy, close);
+        actions.setAlignItems(Alignment.CENTER);
         actions.setWidthFull();
         actions.setJustifyContentMode(JustifyContentMode.END);
         dialog.add(host);
         dialog.getFooter().add(actions);
         dialog.open();
+        BusyAction.run(this, busy, refresh);
     }
 
     private void refreshBalanceHistory(MonitoringView view, VerticalLayout host, Dialog dialog) {
@@ -669,24 +736,27 @@ public class BudgetMonitoringView extends VerticalLayout implements BeforeEnterO
 
     private void confirmDeleteBalance(BalanceUpdateItem update, Runnable onChanged) {
         var dialog = new Dialog();
+        dialog.setCloseOnOutsideClick(false);
         dialog.setHeaderTitle("Remover atualização de saldo?");
         dialog.add(new Paragraph("O gasto livre das atualizações seguintes será recalculado."));
         var cancel = new Button("Cancelar", event -> dialog.close());
-        var remove = new Button("Remover", VaadinIcon.TRASH.create(), event -> {
+        var busy = BusyAction.indicator();
+        var remove = new Button("Remover", VaadinIcon.TRASH.create(), event -> BusyAction.run(this, busy, () -> {
             balanceFlow.controller().delete(budgetId, update.id());
             var result = balanceFlow.presenter().state();
             if (result.error()) {
-                Notification.show(result.message());
+                Feedback.error(result.message());
                 return;
             }
             dialog.close();
-            Notification.show(result.message());
+            Feedback.success(result.message());
             flow.controller().open(budgetId, LocalDate.now(clock));
             renderState();
             if (onChanged != null) onChanged.run();
-        });
+        }, event.getSource()));
         remove.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_PRIMARY);
-        var actions = new HorizontalLayout(cancel, remove);
+        var actions = new HorizontalLayout(cancel, busy, remove);
+        actions.setAlignItems(Alignment.CENTER);
         actions.setJustifyContentMode(JustifyContentMode.END);
         actions.setWidthFull();
         dialog.add(actions);

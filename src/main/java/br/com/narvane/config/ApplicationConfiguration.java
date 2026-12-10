@@ -36,6 +36,7 @@ import br.com.narvane.application.port.output.BudgetStore;
 import br.com.narvane.application.port.output.AccountBalanceStore;
 import br.com.narvane.application.port.output.BudgetCategoryStore;
 import br.com.narvane.application.port.output.CategoryTemplateStore;
+import br.com.narvane.application.port.output.CurrentAccountAllocationStore;
 import br.com.narvane.application.port.output.ExpenseStore;
 import br.com.narvane.application.port.output.BudgetWeekStore;
 import br.com.narvane.application.port.output.WeeklyAllocationStore;
@@ -96,9 +97,11 @@ public class ApplicationConfiguration {
     @Bean @Scope("prototype")
     BudgetPlanningFlow budgetPlanningFlow(BudgetStore budgets, BudgetCategoryStore categories,
                                          BudgetWeekStore weeks, WeeklyAllocationStore allocations,
+                                         CurrentAccountAllocationStore currentAccountAllocations,
                                          CategoryTemplateStore templates) {
         var presenter = new BudgetPlanningPresenter();
-        var useCase = new BudgetPlanningUseCase(budgets, categories, weeks, allocations, templates, presenter);
+        var useCase = new BudgetPlanningUseCase(budgets, categories, weeks, allocations,
+                currentAccountAllocations, templates, presenter);
         return new BudgetPlanningFlow(new BudgetPlanningController(useCase), presenter);
     }
 
@@ -112,9 +115,11 @@ public class ApplicationConfiguration {
     @Bean @Scope("prototype")
     BudgetMonitoringFlow budgetMonitoringFlow(BudgetStore budgets, BudgetCategoryStore categories,
                                               BudgetWeekStore weeks, WeeklyAllocationStore allocations,
+                                              CurrentAccountAllocationStore currentAccountAllocations,
                                               ExpenseStore expenses, AccountBalanceStore balances) {
         var presenter = new BudgetMonitoringPresenter();
-        var useCase = new BudgetMonitoringUseCase(budgets, categories, weeks, allocations, expenses, balances, presenter);
+        var useCase = new BudgetMonitoringUseCase(budgets, categories, weeks, allocations,
+                currentAccountAllocations, expenses, balances, presenter);
         return new BudgetMonitoringFlow(new BudgetMonitoringController(useCase), presenter);
     }
 

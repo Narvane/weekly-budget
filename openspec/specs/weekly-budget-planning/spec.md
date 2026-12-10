@@ -19,12 +19,16 @@ O sistema MUST permitir criar, consultar, atualizar e excluir categorias e seus 
 - **WHEN** a pessoa modifica ou exclui um padrão
 - **THEN** as categorias e valores já salvos naquele orçamento permanecem iguais
 
-### Requirement: Distinguir categorias por conta
-O sistema MUST marcar a categoria de gastos livres como conta corrente e as demais categorias planejadas como poupança, mostrando essa associação no planejamento e acompanhamento.
+### Requirement: Salvar categorias padrão em um único passo
+A tela de categorias padrão SHALL permitir criar, editar e remover categorias em lote e persistir todas as alterações por um único salvamento.
 
-#### Scenario: Identificar conta de cada categoria
-- **WHEN** a pessoa consulta as categorias do orçamento
-- **THEN** gastos livres aparecem associados à conta corrente e as demais categorias aparecem associadas à poupança
+#### Scenario: Salvar alterações em lote
+- **WHEN** a pessoa cria, edita ou remove categorias e aciona salvar
+- **THEN** todas as alterações são persistidas de uma vez
+
+#### Scenario: Descarte ao sair sem salvar
+- **WHEN** a pessoa sai da tela sem acionar salvar
+- **THEN** as alterações ainda não salvas são descartadas
 
 ### Requirement: Divisão semanal configurável no período salarial
 O sistema MUST dividir o intervalo semiaberto `[data inicial, data final)` em semanas contíguas, oferecendo como padrão o agrupamento das bordas curtas e uma alternativa que as mantém separadas.
@@ -67,6 +71,21 @@ O sistema MUST permitir aumentar ou diminuir em 10 pontos percentuais o peso rel
 #### Scenario: Preservar o total ao ajustar pesos
 - **WHEN** a pessoa altera pesos de uma ou mais semanas
 - **THEN** a soma planejada da categoria permanece igual ao total definido para o orçamento, incluindo o ajuste de arredondamento em centavos
+
+### Requirement: Distribuir a conta corrente pelas semanas com controle de peso
+O planejamento SHALL distribuir o valor da conta corrente do orçamento pelas semanas do período e SHALL permitir ajustar o peso semanal dessa distribuição, preservando o total da conta corrente.
+
+#### Scenario: Distribuição inicial da conta corrente
+- **WHEN** o planejamento é aberto
+- **THEN** o valor da conta corrente é distribuído pelas semanas proporcionalmente aos dias
+
+#### Scenario: Ajustar o peso semanal da conta corrente
+- **WHEN** a pessoa ajusta o peso de uma semana da conta corrente
+- **THEN** as parcelas das demais semanas são recalculadas, preservando o total da conta corrente
+
+#### Scenario: Preservar o total ao ajustar pesos
+- **WHEN** a pessoa altera pesos de uma ou mais semanas da conta corrente
+- **THEN** a soma distribuída da conta corrente permanece igual ao valor da conta corrente do orçamento
 
 ### Requirement: Entrada monetária localizada e validada
 O sistema MUST apresentar valores monetários em reais com rótulos claros, formato pt-BR e duas casas decimais, validando valores vazios ou inválidos sem confundir placeholders com valores reais.
@@ -116,7 +135,7 @@ O planejamento SHALL exibir a divisão entre conta corrente, poupança e reserva
 #### Scenario: Salvar a divisão
 - **GIVEN** o salário é R$ 5.000,00, a conta corrente é R$ 1.500,00 e a reserva é R$ 500,00
 - **WHEN** a pessoa salva a divisão
-- **THEN** o total da categoria de conta corrente passa a R$ 1.500,00, a reserva fica em R$ 500,00 e o disponível para poupança é R$ 3.000,00
+- **THEN** o valor de conta corrente do orçamento passa a R$ 1.500,00, a reserva fica em R$ 500,00 e o disponível para poupança é R$ 3.000,00
 
 #### Scenario: Conta corrente maior que o salário
 - **WHEN** a pessoa tenta salvar uma conta corrente maior que o salário
@@ -136,23 +155,6 @@ O planejamento SHALL exibir a divisão entre conta corrente, poupança e reserva
 - **GIVEN** o orçamento já está em acompanhamento
 - **WHEN** a pessoa tenta alterar a divisão
 - **THEN** o sistema mantém a divisão consolidada inalterada
-
-### Requirement: Manter a conta corrente como categoria única
-O planejamento SHALL tratar a conta corrente como uma única categoria e MUST NOT permitir uma segunda categoria padrão de conta corrente. Se o orçamento não tiver categoria de conta corrente, o sistema SHALL informar que ela precisa existir antes de salvar a divisão.
-
-#### Scenario: Nova categoria padrão de conta corrente
-- **GIVEN** já existe uma categoria padrão de conta corrente
-- **WHEN** a pessoa tenta adicionar outra
-- **THEN** o sistema informa o erro e não salva a nova categoria
-
-#### Scenario: Orçamento com uma categoria de conta corrente
-- **WHEN** a pessoa salva a divisão
-- **THEN** a única categoria de conta corrente recebe o valor informado e suas semanas são redistribuídas
-
-#### Scenario: Orçamento sem categoria de conta corrente
-- **GIVEN** o orçamento não tem categoria de conta corrente
-- **WHEN** a pessoa tenta salvar a divisão
-- **THEN** o sistema informa que é preciso existir uma categoria de conta corrente e não altera a divisão
 
 ### Requirement: Exibir resumo semanal do planejamento
 O planejamento SHALL exibir, para cada semana, o total planejado e as parcelas de conta corrente e de poupança. O resumo SHALL refletir alterações de totais e pesos.
@@ -225,7 +227,7 @@ O planejamento SHALL exibir um aviso quando a soma das categorias de poupança f
 - **THEN** o diálogo mostra o mesmo aviso antes de confirmar
 
 ### Requirement: Manter ações principais acessíveis
-O planejamento SHALL oferecer as ações de voltar para orçamentos e consolidar distribuição no topo e no fim da página, e SHALL informar quais alterações são salvas automaticamente e quais exigem confirmação.
+O planejamento SHALL oferecer as ações de voltar para orçamentos, salvar o planejamento e consolidar distribuição no topo e no fim da página. As alterações de divisão, categorias e pesos SHALL ser persistidas por um único salvamento do planejamento.
 
 #### Scenario: Ações no topo
 - **WHEN** a pessoa abre o planejamento
@@ -236,8 +238,8 @@ O planejamento SHALL oferecer as ações de voltar para orçamentos e consolidar
 - **THEN** encontra as mesmas ações no fim da página
 
 #### Scenario: Salvamento automático
-- **WHEN** a pessoa ajusta a divisão, uma categoria ou um peso
-- **THEN** a tela informa que os pesos são salvos automaticamente e que a divisão e a categoria são salvas pelos botões de confirmação
+- **WHEN** a pessoa ajusta a divisão, categorias ou pesos
+- **THEN** a tela informa que as alterações serão persistidas por um único botão de salvar o planejamento
 
 ### Requirement: Ajustar peso sem interromper a interação
 
@@ -394,26 +396,57 @@ O planejamento SHALL apresentar o peso da semana como um controle de passo `[−
 
 ### Requirement: Avisar antes de redistribuir ao mudar o modo das semanas
 
-Se qualquer categoria tiver peso diferente de 100%, mudar o modo de divisão das semanas SHALL pedir confirmação antes de reconstruir as semanas e redistribuir os pesos para 100%. Se a pessoa cancelar, o modo e os pesos SHALL permanecer inalterados.
+Mudar o modo de divisão das semanas SHALL pedir confirmação antes de reconstruir as semanas e resetar o planejamento. Ao confirmar, o sistema SHALL reconstruir as semanas, devolver todos os pesos para 100% e devolver os valores das categorias ao estado inicial, como ao abrir o orçamento pela primeira vez. Se a pessoa cancelar, o modo, os pesos e os valores SHALL permanecer inalterados.
 
 #### Scenario: Pesos personalizados
 
-- **GIVEN** uma categoria tem uma semana com peso 120%
+- **GIVEN** uma categoria tem uma semana com peso diferente de 100%
 - **WHEN** a pessoa muda o modo de divisão das semanas
-- **THEN** o sistema explica que os pesos serão redistribuídos para 100% e pede confirmação
+- **THEN** o sistema explica que o planejamento será reconstruído e resetado (pesos e valores) e pede confirmação
 
 #### Scenario: Cancelar a mudança
 
 - **WHEN** a pessoa cancela a confirmação
-- **THEN** o modo de divisão e todos os pesos permanecem inalterados
+- **THEN** o modo de divisão, os pesos e os valores permanecem inalterados
 
 #### Scenario: Sem personalização
 
 - **GIVEN** todas as semanas de todas as categorias estão com peso 100%
 - **WHEN** a pessoa muda o modo de divisão das semanas
-- **THEN** a mudança é aplicada sem confirmação adicional
+- **THEN** o sistema ainda pede confirmação, pois o reset apaga valores e pesos
 
 #### Scenario: Confirmar a mudança
 
 - **WHEN** a pessoa confirma a mudança
-- **THEN** as semanas são reconstruídas e os pesos voltam a 100%
+- **THEN** as semanas são reconstruídas, os pesos voltam a 100% e os valores das categorias voltam ao estado inicial, refletindo imediatamente sem recarregar a página
+
+### Requirement: Atualizar o planejamento em tempo real
+O planejamento SHALL recalcular os totais, os resumos semanais e o saldo a distribuir conforme a pessoa digita ou altera os valores (nos eventos de mudança e de perda de foco), sem recarregar a página, e SHALL persistir essas alterações somente ao salvar o planejamento.
+
+#### Scenario: Atualização ao digitar
+- **WHEN** a pessoa altera o total de uma categoria
+- **THEN** os totais, o resumo semanal e o saldo a distribuir são recalculados imediatamente, sem recarregar a página
+
+#### Scenario: Atualização ao sair do campo
+- **WHEN** a pessoa edita um valor e move o foco para outro campo
+- **THEN** os valores derivados são recalculados sem perder o texto digitado
+
+#### Scenario: Persistência pelo salvamento
+- **WHEN** a pessoa aciona salvar o planejamento
+- **THEN** todas as alterações de divisão, categorias e pesos são persistidas de uma vez
+
+### Requirement: Remover categoria do planejamento
+O planejamento SHALL permitir remover uma categoria do orçamento, com confirmação, sem afetar as categorias padrão nem outros orçamentos.
+
+#### Scenario: Remover uma categoria
+- **GIVEN** o planejamento tem mais de uma categoria
+- **WHEN** a pessoa remove uma categoria e confirma
+- **THEN** a categoria e suas semanas são removidas do orçamento e os totais são recalculados
+
+#### Scenario: Cancelar a remoção
+- **WHEN** a pessoa cancela a confirmação de remoção
+- **THEN** a categoria permanece no planejamento
+
+#### Scenario: Padrões preservados
+- **WHEN** a pessoa remove uma categoria do orçamento
+- **THEN** as categorias padrão e os demais orçamentos não são alterados

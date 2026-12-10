@@ -30,4 +30,9 @@ public class BudgetCategoryPersistenceAdapter implements BudgetCategoryStore {
     public void save(BudgetCategory category) {
         repository.save(BudgetCategoryJpaEntity.from(category));
     }
+
+    @Override @Transactional
+    public void delete(UUID id) {
+        repository.deleteById(id);
+    }
 }

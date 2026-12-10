@@ -17,6 +17,16 @@ public final class WeeklyAllocationCalculator {
 
     public static List<WeeklyAllocation> distribute(UUID categoryId, BigDecimal total,
                                                     List<BudgetWeek> weeks, Map<UUID, Integer> weights) {
+        Map<UUID, BigDecimal> amounts = distributeAmounts(total, weeks, weights);
+        List<WeeklyAllocation> result = new ArrayList<>(weeks.size());
+        for (BudgetWeek week : weeks) {
+            result.add(new WeeklyAllocation(categoryId, week.id(), weights.get(week.id()), amounts.get(week.id())));
+        }
+        return List.copyOf(result);
+    }
+
+    public static Map<UUID, BigDecimal> distributeAmounts(BigDecimal total,
+                                                          List<BudgetWeek> weeks, Map<UUID, Integer> weights) {
         if (total == null || total.signum() < 0) throw new IllegalArgumentException("O total deve ser zero ou positivo.");
         if (total.scale() > 2 && total.compareTo(total.setScale(2, RoundingMode.DOWN)) != 0) {
             throw new IllegalArgumentException("O total deve ter no máximo duas casas decimais.");
@@ -54,12 +64,12 @@ public final class WeeklyAllocationCalculator {
             finalCents.put(share.week().id(), share.cents().add(i < residualCents ? BigInteger.ONE : BigInteger.ZERO));
         }
 
-        List<WeeklyAllocation> result = new ArrayList<>(weeks.size());
+        Map<UUID, BigDecimal> amounts = new HashMap<>();
         for (BudgetWeek week : weeks) {
             BigInteger cents = finalCents.get(week.id());
-            result.add(new WeeklyAllocation(categoryId, week.id(), weights.get(week.id()), new BigDecimal(cents, 2)));
+            amounts.put(week.id(), new BigDecimal(cents, 2));
         }
-        return List.copyOf(result);
+        return Map.copyOf(amounts);
     }
 
     public static Map<UUID, Integer> adjustWeight(Map<UUID, Integer> current, UUID weekId, int delta) {

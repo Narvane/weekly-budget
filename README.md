@@ -36,8 +36,3 @@ Para fazer backup, encerre a aplicação primeiro e copie `weekly-budget.mv.db` 
 
 A primeira execução da V2 começa sem orçamentos. Os modelos de categoria vêm pré-configurados, mas nenhum dado de orçamento ou despesa do `localStorage` da V1 é importado.
 
-## Voltar à V1
-
-Encerre a V2. A cópia completa da versão anterior está em `legacy-v1/`. Para reabrir a V1 na localização original, restaure esses arquivos à raiz do projeto e abra `index.html` no navegador. A V1 continua usando o armazenamento local do navegador; a V2 usa o arquivo H2 separado e não altera esses dados. Não existe sincronização entre as versões.
-
-Para voltar à V2 depois, restaure este `README.md` e execute novamente o JAR V2 conforme as instruções acima. O arquivo H2 continua separado da V1.
